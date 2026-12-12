@@ -21,6 +21,7 @@ typedef struct {
 } GestureData;
 
 GestureData gesture;  // Gesture data struct
+unsigned long lastPacketTime = 0;  // for the signal-loss failsafe
 
 // Function to manually set motor speeds
 void setMotorSpeed(int leftSpeed, int rightSpeed) {
@@ -31,6 +32,7 @@ void setMotorSpeed(int leftSpeed, int rightSpeed) {
 // Callback function to handle received data
 void onDataReceived(const esp_now_recv_info* recv_info, const uint8_t* data, int len) {
   memcpy(&gesture, data, sizeof(gesture));
+  lastPacketTime = millis();
 
   // Debugging: Print the received gesture data
   Serial.print("Pitch: ");
@@ -135,5 +137,11 @@ void setup() {
 }
 
 void loop() {
-  // Nothing to do here; everything is handled by the callback
+  // Failsafe: if the hand controller goes quiet for a second
+  // (out of range, battery dead), stop instead of driving on.
+  if (lastPacketTime > 0 && millis() - lastPacketTime > 1000) {
+    stopMotors();
+    lastPacketTime = 0;
+    Serial.println("Signal lost - motors stopped");
+  }
 }
